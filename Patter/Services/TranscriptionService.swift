@@ -157,7 +157,14 @@ final class TranscriptionService {
             tokenizer: tokenizer,
             audioProcessor: audioProcessor,
             decodingOptions: DecodingOptions(task: .transcribe, skipSpecialTokens: true),
-            silenceThreshold: 0.5
+            silenceThreshold: 0.5,
+            // VAD gating skips re-decoding whenever the newest buffer chunk reads as
+            // silent, which is exactly what happens on every pause between sentences —
+            // so speech spoken right before a pause sat undecoded until either speech
+            // resumed or the recording stopped entirely. Disabling it means every
+            // buffer tick (~1s) gets decoded regardless of momentary silence, so a
+            // pause no longer stalls the live transcript.
+            useVAD: false
         ) { [weak self] _, newState in
             let text = TranscriptMerge.liveText(
                 confirmedSegments: newState.confirmedSegments,

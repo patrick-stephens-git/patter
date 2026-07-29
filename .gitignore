@@ -9,6 +9,9 @@ DerivedData/
 *.dSYM.zip
 *.dSYM
 
+# scripts/install.sh output
+build/
+
 # Swift Package Manager
 .build/
 .swiftpm/

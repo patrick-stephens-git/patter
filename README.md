@@ -18,6 +18,16 @@ Then build/run with ⌘R. On first run you'll be prompted for microphone access 
 
 `.envrc` documents the Xcode toolchain path for command-line builds but requires `direnv` to take effect automatically — see the comment in that file.
 
+## Installing as a standalone app
+
+To build a Release version and install it to `/Applications` (no Xcode needed to run it afterward):
+
+```sh
+./scripts/install.sh
+```
+
+Re-run this after any code change to update the installed copy.
+
 ## Local model cache
 
 WhisperKit downloads the `whisper-large-v3-turbo` CoreML model from HuggingFace on first use and caches it locally at `~/Documents/huggingface/models/argmaxinc/whisperkit-coreml/openai_whisper-large-v3-v20240930_turbo` (~360MB); all transcription after that first download runs fully on-device with no network access. The app checks for this folder itself before ever calling out to HuggingFace, so later launches touch no network at all, not just "probably won't redownload much."

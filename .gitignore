@@ -1,0 +1,25 @@
+# Xcode
+xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
+DerivedData/
+*.moved-aside
+*.hmap
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# Swift Package Manager
+.build/
+.swiftpm/
+Package.resolved
+
+# xcodegen-generated project (regenerate with `xcodegen generate` from project.yml)
+Patter.xcodeproj/
+
+# macOS
+.DS_Store
+.claude/
+
+# Product planning docs (kept local only)
+1-pager.md

@@ -91,10 +91,14 @@ final class RecordingController {
         let finalText = await transcriptionService.stopRecording()
         phase = .idle
 
+        // Every stopped recording gets a saved transcript, even one that
+        // decodes to no text at all — a decode failure or a VAD/threshold
+        // miscall must never look indistinguishable from "nothing was
+        // recorded." An empty entry is harmless clutter the user can delete
+        // from the sidebar; a silently dropped recording is data loss.
         let trimmed = finalText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-
         onFinished?(trimmed)
+        guard !trimmed.isEmpty else { return }
         copyToClipboardWithToast(trimmed)
     }
 }

@@ -2,7 +2,7 @@ import Foundation
 import SwiftData
 
 enum TranscriptExpiryService {
-    static let retentionPeriod: TimeInterval = 30 * 24 * 60 * 60
+    static let retentionPeriod: TimeInterval = 7 * 24 * 60 * 60
 
     static func sweepExpiredTranscripts(in context: ModelContext, now: Date = .now) {
         let cutoff = now.addingTimeInterval(-retentionPeriod)

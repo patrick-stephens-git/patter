@@ -225,30 +225,51 @@ final class TranscriptionService {
         // losing content; the risk of a trailing hallucination this leaves in
         // place is instead handled as a text-level cleanup below, since that
         // can be undone without ever risking real audio.
+        // The VAD below uses a fixed absolute energy threshold, not one
+        // adaptive to mic gain/distance/speaking volume — a quiet speaker or
+        // a soft utterance can leave every chunk under it even though real,
+        // transcribable speech was captured. That must not discard an
+        // already-captured recording outright, so a VAD miss only skips the
+        // leading-silence trim (decoding the untrimmed buffer instead) rather
+        // than bailing out with no result at all.
         let nonSilentChunks = AudioProcessor.calculateNonSilentChunks(in: samples)
-        guard let firstChunk = nonSilentChunks.first, let lastChunk = nonSilentChunks.last else {
-            return ""
-        }
-        let trimmedSamples = Array(samples[firstChunk.startIndex...])
-
-        do {
-            let results = try await whisperKit.transcribe(
-                audioArray: trimmedSamples,
-                decodeOptions: DecodingOptions(task: .transcribe, skipSpecialTokens: true)
-            )
-            let decodedText = results
-                .map(\.text)
-                .joined(separator: " ")
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-            let leadingStrippedText = LeadingArtifactFilter.stripping(from: decodedText)
-
+        let trimmedSamples: [Float]
+        let hadTrailingSilence: Bool
+        if let firstChunk = nonSilentChunks.first, let lastChunk = nonSilentChunks.last {
+            trimmedSamples = Array(samples[firstChunk.startIndex...])
             // Only trust a trailing hallucination-phrase match when there was
             // an actual stretch of silence after the last real speech for the
             // model to have hallucinated on — otherwise a genuine closing
             // "thank you" said right up against the stop click would get
             // silently deleted too.
             let trailingSilenceSeconds = Double(samples.count - lastChunk.endIndex) / Double(WhisperKit.sampleRate)
-            let hadTrailingSilence = trailingSilenceSeconds >= TrailingHallucinationFilter.minimumTrailingSilenceSeconds
+            hadTrailingSilence = trailingSilenceSeconds >= TrailingHallucinationFilter.minimumTrailingSilenceSeconds
+        } else {
+            trimmedSamples = samples
+            hadTrailingSilence = true
+        }
+
+        do {
+            // WhisperKit decodes long audio in ~30s windows, and its default
+            // noSpeechThreshold gate drops a window's text entirely (not a
+            // trim — the whole window) whenever that window's confidence
+            // dips below threshold. Background noise or a quieter stretch
+            // can trip this on an earlier window even though real speech was
+            // captured, while a clearer later window (e.g. the closing
+            // sentence) survives — losing most of a recording but keeping
+            // the tail. Disabling it here means every window's decoded text
+            // is kept; the leading-silence trim and hallucination filter
+            // above/below already handle the silence-related artifacts this
+            // gate was meant to catch, without the all-or-nothing risk.
+            let results = try await whisperKit.transcribe(
+                audioArray: trimmedSamples,
+                decodeOptions: DecodingOptions(task: .transcribe, skipSpecialTokens: true, noSpeechThreshold: nil)
+            )
+            let decodedText = results
+                .map(\.text)
+                .joined(separator: " ")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            let leadingStrippedText = LeadingArtifactFilter.stripping(from: decodedText)
             return TrailingHallucinationFilter.stripping(from: leadingStrippedText, hadTrailingSilence: hadTrailingSilence)
         } catch {
             return ""
